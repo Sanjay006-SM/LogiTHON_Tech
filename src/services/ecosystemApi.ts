@@ -227,10 +227,25 @@ function buildHeaders(
 
 async function parseJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    let msg = res.statusText;
+    let msg = res.statusText || `Request failed (${res.status})`;
     try {
-      const body = (await res.json()) as { message?: string; detail?: string };
-      msg = body.message || body.detail || msg;
+      const body = (await res.json()) as {
+        message?: string;
+        detail?: string | Array<{ loc?: Array<string | number>; msg?: string }>;
+      };
+      if (body.message) {
+        msg = String(body.message);
+      } else if (Array.isArray(body.detail)) {
+        const formatted = body.detail
+          .map((item) => {
+            const field = item.loc?.filter((p) => p !== 'body').join('.') || 'field';
+            return `${field}: ${item.msg || 'invalid value'}`;
+          })
+          .join('; ');
+        if (formatted) msg = formatted;
+      } else if (body.detail) {
+        msg = String(body.detail);
+      }
     } catch {
       // ignore parse fallback
     }

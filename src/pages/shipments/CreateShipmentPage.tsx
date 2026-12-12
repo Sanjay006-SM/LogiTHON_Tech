@@ -385,29 +385,29 @@ export const CreateShipmentPage: React.FC = () => {
   const collectStepErrors = (targetStep: number): WizardError[] => {
     const errs: WizardError[] = [];
     if (targetStep === 0) {
-      if (!name.trim()) errs.push({ message: 'Shipment name is required.', step: 0, fieldId: 'shp-name' });
+      if (name.trim().length < 3) errs.push({ message: 'Shipment name must be at least 3 characters.', step: 0, fieldId: 'shp-name' });
       if (!reference.trim()) errs.push({ message: 'Shipment reference is required.', step: 0, fieldId: 'shp-ref' });
-      if (!cargoDescription.trim()) errs.push({ message: 'Cargo description is required.', step: 0, fieldId: 'shp-cargo-desc' });
+      if (cargoDescription.trim().length < 2) errs.push({ message: 'Cargo description must be at least 2 characters.', step: 0, fieldId: 'shp-cargo-desc' });
     } else if (targetStep === 1) {
       if (!quantity.trim()) errs.push({ message: 'Cargo quantity is required.', step: 1, fieldId: 'shp-qty' });
       if (!weightKg || Number(weightKg) <= 0) errs.push({ message: 'Enter a valid weight in kg.', step: 1, fieldId: 'shp-weight' });
       if (!volumeCbm || Number(volumeCbm) <= 0) errs.push({ message: 'Enter a valid volume in m³.', step: 1, fieldId: 'shp-volume' });
     } else if (targetStep === 2) {
-      if (!originCountry.trim() || !originLocation.trim()) {
+      if (originCountry.trim().length < 2 || originLocation.trim().length < 2) {
         errs.push({
-          message: 'Origin country and location are required.',
+          message: 'Origin country and location are required (at least 2 characters).',
           step: 2,
           fieldId: !originCountry.trim() ? 'shp-origin-country' : 'shp-origin-city',
         });
       }
-      if (!destinationCountry.trim() || !destinationLocation.trim()) {
+      if (destinationCountry.trim().length < 2 || destinationLocation.trim().length < 2) {
         errs.push({
-          message: 'Destination country and location are required.',
+          message: 'Destination country and location are required (at least 2 characters).',
           step: 2,
           fieldId: !destinationCountry.trim() ? 'shp-dest-country' : 'shp-dest-city',
         });
       }
-      if (!originPort.trim() || !destinationPort.trim()) {
+      if (originPort.trim().length < 2 || destinationPort.trim().length < 2) {
         errs.push({
           message: isAirMode
             ? 'Origin and destination airports are required.'

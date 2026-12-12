@@ -659,7 +659,18 @@ def _get_effective_user_auth_secret(explicit_secret: Optional[str] = None) -> st
     app_env = os.getenv("APP_ENV", get_settings().APP_ENV or "development").strip().lower()
     if app_env == "development":
         if _DEV_EPHEMERAL_USER_SECRET is None:
-            _DEV_EPHEMERAL_USER_SECRET = secrets.token_urlsafe(32)
+            secret_file = Path(os.getenv("STATE_DIR", "data/state")) / ".dev_auth_secret"
+            try:
+                if secret_file.exists():
+                    stored = secret_file.read_text(encoding="utf-8").strip()
+                    if stored:
+                        _DEV_EPHEMERAL_USER_SECRET = stored
+                if _DEV_EPHEMERAL_USER_SECRET is None:
+                    _DEV_EPHEMERAL_USER_SECRET = secrets.token_urlsafe(32)
+                    secret_file.parent.mkdir(parents=True, exist_ok=True)
+                    secret_file.write_text(_DEV_EPHEMERAL_USER_SECRET, encoding="utf-8")
+            except OSError:
+                _DEV_EPHEMERAL_USER_SECRET = secrets.token_urlsafe(32)
         return _DEV_EPHEMERAL_USER_SECRET
     return ""
 
@@ -1782,6 +1793,17 @@ def create_app() -> FastAPI:
     def health_check(
         data_loader: LogisticsDataLoader = Depends(get_data_loader),
     ) -> HealthResponse:
+        if data_loader.backend in {"postgresql", "sqlite"} and getattr(data_loader, "engine", None) is not None:
+            try:
+                from sqlalchemy import text
+
+                with data_loader.engine.connect() as conn:
+                    conn.execute(text("SELECT 1"))
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail=f"Database health check failed: {type(exc).__name__}",
+                ) from exc
         llm_enabled = os.getenv("LLM_ENABLED", "false").strip().lower() == "true"
         return HealthResponse(
             status="ok",

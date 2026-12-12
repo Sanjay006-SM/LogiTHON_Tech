@@ -51,8 +51,19 @@ async function parseJson<T>(res: Response): Promise<T> {
     let message = `Request failed (${res.status})`;
     try {
       const data = await res.json();
-      if (data?.message) message = String(data.message);
-      else if (data?.detail) message = String(data.detail);
+      if (data?.message) {
+        message = String(data.message);
+      } else if (Array.isArray(data?.detail)) {
+        const formatted = data.detail
+          .map((item: { loc?: Array<string | number>; msg?: string }) => {
+            const field = item.loc?.filter((p) => p !== 'body').join('.') || 'field';
+            return `${field}: ${item.msg || 'invalid value'}`;
+          })
+          .join('; ');
+        if (formatted) message = formatted;
+      } else if (data?.detail) {
+        message = String(data.detail);
+      }
     } catch {
       // ignore non-json error
     }
@@ -132,13 +143,19 @@ export async function fetchUnreadMessagesCountApi(
 export function createMessagingSocket(): Socket | null {
   const token = getSessionAuthToken();
   if (!token) return null;
-  return io('/', {
+  const socket = io('/', {
     path: '/socket.io',
     auth: { token },
     transports: ['polling', 'websocket'],
     reconnection: true,
-    reconnectionAttempts: 10,
-    reconnectionDelay: 1000,
+    reconnectionAttempts: 5,
+    reconnectionDelay: 1500,
     timeout: 15000,
   });
+  socket.on('connect_error', (err) => {
+    if (/jwt|token|expired|unauthorized/i.test(err?.message || '')) {
+      socket.disconnect();
+    }
+  });
+  return socket;
 }
