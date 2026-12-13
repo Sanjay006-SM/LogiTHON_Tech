@@ -1,0 +1,216 @@
+"""Re-runnable seed script for the LogiConnect hackathon demo path.
+
+Creates idempotent demo accounts (exporter, 3 freight forwarders, transporter, customs)
+in the configured data backend (PostgreSQL or JSON) without touching existing users.
+
+Usage:
+    python scripts/seed_demo_path.py
+"""
+
+from __future__ import annotations
+
+import sys
+import uuid
+from pathlib import Path
+
+BACKEND_ROOT = Path(__file__).resolve().parent.parent
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
+
+from dotenv import load_dotenv
+
+load_dotenv(BACKEND_ROOT / ".env")
+
+from app.data_loader import LogisticsDataLoader
+from app.ecosystem.ecosystem_schemas import (
+    ProviderAccount,
+    ProviderCategory,
+    RegisteredUserRecord,
+    VerificationStatusEnum,
+)
+from app.ecosystem.ecosystem_service import EcosystemService, _hash_password
+
+DEMO_PASSWORD = "DemoPass123!"
+
+DEMO_ACCOUNTS = [
+    {
+        "email": "demo.exporter@logiconnect.local",
+        "name": "Ramanathan K",
+        "company": "Tiruppur Knitwear Exports",
+        "role": "exporter",
+        "title": "Managing Partner",
+        "phone": "+91 98422 11001",
+        "location": "Tiruppur, Tamil Nadu",
+        "category": None,
+    },
+    {
+        "email": "demo.forwarder@logiconnect.local",
+        "name": "Arjun Menon",
+        "company": "Coromandel Freight Forwarders",
+        "role": "freight_forwarder",
+        "title": "Senior Forwarder",
+        "phone": "+91 98401 22002",
+        "location": "Chennai, India",
+        "category": ProviderCategory.FREIGHT_FORWARDER,
+        "services_offered": ["Sea Freight", "LCL Consolidation", "Customs Coordination"],
+        "supported_modes": ["SEA_FREIGHT", "AIR_FREIGHT"],
+        "service_locations": ["Chennai Port (INMAA)", "Tiruppur", "Port of Jebel Ali (AEDXB)", "Dubai"],
+        "trade_lanes": ["Chennai -> Dubai", "Tiruppur -> Jebel Ali"],
+        "supported_cargo_types": ["Textiles & Apparel", "General Cargo"],
+        "max_vehicle_capacity_kg": 28000.0,
+    },
+    {
+        "email": "demo.forwarder2@logiconnect.local",
+        "name": "PriyaSundaram",
+        "company": "BayLink Global Logistics",
+        "role": "freight_forwarder",
+        "title": "Export Desk Lead",
+        "phone": "+91 98401 22003",
+        "location": "Chennai, India",
+        "category": ProviderCategory.FREIGHT_FORWARDER,
+        "services_offered": ["Sea Freight", "Air Cargo", "Export Consolidation"],
+        "supported_modes": ["SEA_FREIGHT", "AIR_FREIGHT"],
+        "service_locations": ["Chennai Port (INMAA)", "Tuticorin (INTUT)", "Dubai", "Port of Jebel Ali (AEDXB)"],
+        "trade_lanes": ["Chennai -> Dubai", "Tuticorin -> Dubai"],
+        "supported_cargo_types": ["Textiles & Apparel", "General Cargo", "Agricultural & Food Products"],
+        "max_vehicle_capacity_kg": 25000.0,
+    },
+    {
+        "email": "demo.forwarder3@logiconnect.local",
+        "name": "Vikram Rao",
+        "company": "Deccan Maritime & Air",
+        "role": "freight_forwarder",
+        "title": "Corridor Manager",
+        "phone": "+91 98401 22004",
+        "location": "Coimbatore, India",
+        "category": ProviderCategory.FREIGHT_FORWARDER,
+        "services_offered": ["LCL Consolidation", "Door-to-Port Sea Freight"],
+        "supported_modes": ["SEA_FREIGHT"],
+        "service_locations": ["Tiruppur", "Chennai Port (INMAA)", "Cochin (INCOK)", "Dubai"],
+        "trade_lanes": ["Chennai -> Dubai", "Cochin -> Jebel Ali"],
+        "supported_cargo_types": ["Textiles & Apparel", "General Cargo"],
+        "max_vehicle_capacity_kg": 22000.0,
+    },
+    {
+        "email": "demo.transporter@logiconnect.local",
+        "name": "Murugan S",
+        "company": "Kongu Roadlines",
+        "role": "transporter",
+        "title": "Owner-Driver",
+        "phone": "+91 98422 33003",
+        "location": "Tiruppur, India",
+        "category": ProviderCategory.TRANSPORTER,
+        "services_offered": ["Road Freight", "Port Drayage", "First-Mile Pickup"],
+        "supported_modes": [],
+        "service_locations": ["Tiruppur", "Coimbatore", "Chennai", "Chennai Port (INMAA)"],
+        "trade_lanes": ["Tiruppur -> Chennai Port"],
+        "supported_cargo_types": ["Textiles & Apparel", "General Cargo"],
+        "available_vehicle_types": ["LCV 7T", "20ft Container Trailer"],
+        "max_vehicle_capacity_kg": 18000.0,
+    },
+    {
+        "email": "demo.customs@logiconnect.local",
+        "name": "Lakshmi Narayanan",
+        "company": "Harbour Customs House Agents",
+        "role": "customs_broker",
+        "title": "Licensed Customs Broker",
+        "phone": "+91 98401 44004",
+        "location": "Chennai, India",
+        "category": ProviderCategory.CUSTOMS_BROKER,
+        "services_offered": ["Export Customs Clearance", "Shipping Bill Filing", "HS Classification"],
+        "supported_modes": ["SEA_FREIGHT", "AIR_FREIGHT"],
+        "service_locations": ["Chennai Port (INMAA)", "Tiruppur ICD", "Dubai"],
+        "trade_lanes": ["Chennai -> Dubai"],
+        "supported_cargo_types": ["Textiles & Apparel", "General Cargo"],
+    },
+]
+
+
+def seed_demo_accounts() -> None:
+    loader = LogisticsDataLoader()
+    svc = EcosystemService(data_loader=loader)
+
+    with svc._lock:
+        state = svc._load_state()
+        changed = False
+
+        for acct in DEMO_ACCOUNTS:
+            email = acct["email"].lower()
+            existing_user = next((u for u in state.users if u.email.lower() == email), None)
+            if existing_user is not None:
+                if existing_user.role != acct["role"]:
+                    existing_user.role = acct["role"]
+                    prov = next((p for p in state.providers if p.user_id == existing_user.user_id), None)
+                    if prov is not None:
+                        prov.role = acct["role"]
+                    changed = True
+                continue
+
+            role = acct["role"]
+            prefix = "EXP" if role == "exporter" else role[:3].upper()
+            user_id = f"USR-{prefix}-{uuid.uuid4().hex[:8].upper()}"
+            pw_hash, pw_salt = _hash_password(DEMO_PASSWORD)
+
+            provider_id = None
+            category = acct["category"]
+            if category is not None:
+                provider_id = f"PRV-{category.value[:2].upper()}-{uuid.uuid4().hex[:6].upper()}"
+                initials = "".join(p[0].upper() for p in acct["company"].split()[:2]) or "LC"
+                provider = ProviderAccount(
+                    provider_id=provider_id,
+                    user_id=user_id,
+                    role=role,
+                    company_name=acct["company"],
+                    logo_initials=initials,
+                    category=category,
+                    location=acct["location"],
+                    country="India",
+                    latitude=13.0827,
+                    longitude=80.2707,
+                    services_offered=acct.get("services_offered", []),
+                    supported_modes=acct.get("supported_modes", ["SEA_FREIGHT"]),
+                    operating_regions=acct.get("service_locations", [acct["location"]]),
+                    service_locations=acct.get("service_locations", [acct["location"]]),
+                    trade_lanes=acct.get("trade_lanes", []),
+                    supported_cargo_types=acct.get("supported_cargo_types", ["General Cargo"]),
+                    available_vehicle_types=acct.get("available_vehicle_types", []),
+                    max_vehicle_capacity_kg=acct.get("max_vehicle_capacity_kg"),
+                    road_transport=(role == "transporter"),
+                    is_available=True,
+                    contact_name=acct["name"],
+                    contact_email=email,
+                    contact_phone=acct["phone"],
+                    verification_status=VerificationStatusEnum.VERIFIED,
+                    rating=4.7,
+                    rating_source="platform",
+                    review_count=5,
+                    completed_jobs_count=12,
+                )
+                state.providers.append(provider)
+
+            user_rec = RegisteredUserRecord(
+                user_id=user_id,
+                email=email,
+                password_hash=pw_hash,
+                password_salt=pw_salt,
+                name=acct["name"],
+                company=acct["company"],
+                role=role,
+                title=acct["title"],
+                phone=acct["phone"],
+                location=acct["location"],
+                country="India",
+                provider_id=provider_id,
+            )
+            state.users.append(user_rec)
+            changed = True
+            print(f"Seeded {role}: {email} ({user_id})")
+
+        if changed:
+            svc._save_state(state)
+        else:
+            print("All demo accounts already exist (idempotent).")
+
+
+if __name__ == "__main__":
+    seed_demo_accounts()
