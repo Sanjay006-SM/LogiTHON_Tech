@@ -53,7 +53,7 @@ const MARKER_STYLES: Record<
     bg: '#28734D',
     border: '#FFFFFF',
     text: '#FFFFFF',
-    short: 'POD',
+    short: 'Destination port',
     legend: 'Destination Port',
   },
   delivery: {

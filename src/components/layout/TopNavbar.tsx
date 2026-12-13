@@ -82,17 +82,17 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenMobileMenu }) => {
         <div
           title={
             backendStatus.connected
-              ? `Connected to LogiTHON FastAPI 5-Agent Backend (${backendStatus.backend ?? 'json'} v${backendStatus.version ?? 'dev'})`
+              ? `Connected to LogiConnect Backend (v${backendStatus.version ?? 'dev'})`
               : 'Backend offline — running local session'
           }
-          className="hidden xl:flex items-center gap-1.5 border border-[#DDD8D0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#57534E]"
+          className="hidden xl:flex items-center gap-1.5 border border-[#DDD8D0] bg-white px-2.5 py-1 text-xs font-medium text-[#57534E]"
         >
           <span
             className={`h-2 w-2 rounded-full ${
               backendStatus.connected ? 'bg-[#28734D]' : 'bg-[#B77924]'
             }`}
           />
-          <span>{backendStatus.connected ? '5-Agent API' : 'Local Session'}</span>
+          <span>{backendStatus.connected ? 'Live Sync' : 'Local Session'}</span>
         </div>
 
         {/* Read-only active stakeholder role badge */}

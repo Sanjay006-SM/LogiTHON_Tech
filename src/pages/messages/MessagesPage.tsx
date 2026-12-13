@@ -240,7 +240,7 @@ export const MessagesPage: React.FC = () => {
       <PageHeader
         eyebrow="Real-Time Partner Messaging"
         title="Messages"
-        description="Direct, private, PostgreSQL-persisted conversations with authorized logistics stakeholders."
+        description="Direct, private conversations with authorized logistics stakeholders."
         actions={
           <span
             className={`inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium ${
@@ -347,7 +347,7 @@ export const MessagesPage: React.FC = () => {
                 Select a stakeholder to start messaging
               </p>
               <p className="mt-1">
-                Messages are delivered instantly via Socket.IO and persisted in PostgreSQL.
+                Messages are delivered instantly and saved in your workspace.
               </p>
             </div>
           ) : (

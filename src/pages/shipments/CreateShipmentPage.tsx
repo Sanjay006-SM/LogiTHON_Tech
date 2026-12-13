@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Edit3, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PageHeader } from '../../components/common/PageHeader';
+import { HelpHint } from '../../components/common/HelpHint';
 import { TransportMode } from '../../types';
 
 interface WizardError {
@@ -718,6 +719,12 @@ export const CreateShipmentPage: React.FC = () => {
                     {mode === 'Sea Freight'
                       ? 'Ports, FCL/LCL containers, Shipping Line bookings & Bill of Lading.'
                       : 'Airports, package dimensions, chargeable weight, ULDs, MAWB/HAWB & flights.'}
+                    {mode === 'Sea Freight' && (
+                      <HelpHint
+                        term="B/L (Bill of Lading)"
+                        explanation="Official shipping receipt issued by the carrier showing cargo ownership and delivery terms."
+                      />
+                    )}
                   </p>
                 </button>
               ))}
@@ -774,8 +781,12 @@ export const CreateShipmentPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#1A1A1A] mb-1">
+                <label htmlFor="shp-hs" className="block text-xs font-medium text-[#1A1A1A] mb-1">
                   HS Tariff Code {!hsTouched && hsCode ? '(Suggested — confirm against product tariff)' : ''}
+                  <HelpHint
+                    term="HS Code"
+                    explanation="Standard 6-to-8 digit customs product code used worldwide to calculate export/import duties."
+                  />
                 </label>
                 <input
                   id="shp-hs"
@@ -1220,10 +1231,15 @@ export const CreateShipmentPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#1A1A1A] mb-1">
+                <label htmlFor="shp-incoterms" className="block text-xs font-medium text-[#1A1A1A] mb-1">
                   Incoterms 2020
+                  <HelpHint
+                    term="Incoterms"
+                    explanation="International trade rules defining who pays for shipping, insurance, and customs risk (e.g. FOB, CIF)."
+                  />
                 </label>
                 <input
+                  id="shp-incoterms"
                   type="text"
                   value={incoterms}
                   onChange={(e) => setIncoterms(e.target.value)}
@@ -1235,10 +1251,15 @@ export const CreateShipmentPage: React.FC = () => {
             {!isAirMode && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#1A1A1A] mb-1">
+                  <label htmlFor="shp-load-mode" className="block text-xs font-medium text-[#1A1A1A] mb-1">
                     Load Mode (FCL / LCL)
+                    <HelpHint
+                      term="FCL / LCL"
+                      explanation="FCL = full container just for your cargo. LCL = shared container space for smaller shipments."
+                    />
                   </label>
                   <select
+                    id="shp-load-mode"
                     value={serviceModeDetail}
                     onChange={(e) => setServiceModeDetail(e.target.value as 'FCL' | 'LCL')}
                     className="w-full rounded-sm border border-[#DDD8D0] bg-[#FAF8F5] px-3 py-2 text-sm focus:border-[#1A1A1A] focus:outline-none"
@@ -1278,8 +1299,12 @@ export const CreateShipmentPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#1A1A1A] mb-1">
+                <label htmlFor="shp-etd" className="block text-xs font-medium text-[#1A1A1A] mb-1">
                   {isAirMode ? 'Preferred Flight Departure *' : 'Expected Departure Date *'}
+                  <HelpHint
+                    term="ETD (Expected Departure)"
+                    explanation="The estimated date when your vessel or flight is scheduled to leave the origin port."
+                  />
                 </label>
                 <input
                   id="shp-etd"
@@ -1293,8 +1318,12 @@ export const CreateShipmentPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#1A1A1A] mb-1">
+                <label htmlFor="shp-eta" className="block text-xs font-medium text-[#1A1A1A] mb-1">
                   {isAirMode ? 'Target Airport Arrival *' : 'Expected Arrival Date *'}
+                  <HelpHint
+                    term="ETA (Expected Arrival)"
+                    explanation="The estimated date when your shipment is expected to reach the destination port."
+                  />
                 </label>
                 <input
                   id="shp-eta"

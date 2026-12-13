@@ -533,7 +533,7 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
             Drag and drop files, or click to select multiple files
           </p>
           <p className="mt-1 text-xs text-[#77736D]">
-            Supports PDF, DOCX, JPG, PNG · Stored securely in S3 / PostgreSQL · AI extracts & compares fields automatically
+            Supports PDF, DOCX, JPG, PNG · Stored securely in your workspace · Auto-checks fields against your shipment
           </p>
         </div>
 

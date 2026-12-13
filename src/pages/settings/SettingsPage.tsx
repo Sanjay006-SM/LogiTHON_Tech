@@ -252,7 +252,7 @@ export const SettingsPage: React.FC = () => {
       );
       addToast({
         title: isProviderRole ? 'Profile & provider capabilities saved' : 'Profile & preferences saved',
-        description: 'Your updated settings are persisted in PostgreSQL.',
+        description: 'Your updated settings are saved.',
         variant: 'success',
       });
     } catch (err) {

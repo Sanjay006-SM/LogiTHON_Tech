@@ -71,7 +71,7 @@ export const BookingRequestsPage: React.FC = () => {
 
               <div className="md:col-span-6 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                 <div>
-                  <span className="text-[10px] uppercase text-[#77736D]">POL → POD</span>
+                  <span className="text-xs uppercase text-[#57534E]">Origin port → Destination port</span>
                   <p className="font-medium text-[#1A1A1A]">
                     {bk.originPort} → {bk.destinationPort}
                   </p>

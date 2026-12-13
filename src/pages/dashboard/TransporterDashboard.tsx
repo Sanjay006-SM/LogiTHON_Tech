@@ -90,7 +90,7 @@ export const TransporterDashboard: React.FC = () => {
               to="/transport-updates"
               className="rounded-sm border border-[#DDD8D0] bg-white px-4 py-2 text-xs font-medium text-[#1A1A1A] hover:bg-[#F0EDE7]"
             >
-              Update Stage / POD
+              Update Stage / Proof of delivery
             </Link>
             <Link
               to="/assignments"
@@ -130,7 +130,7 @@ export const TransporterDashboard: React.FC = () => {
           <p className="mt-2 font-serif text-3xl font-semibold tabular-nums text-[#1E5631]">
             {completedDeliveries.length}
           </p>
-          <p className="mt-1 text-xs text-[#77736D]">Completed &amp; POD verified</p>
+          <p className="mt-1 text-xs text-[#57534E]">Completed &amp; Proof of delivery verified</p>
         </div>
         <div className="p-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#77736D]">
@@ -279,13 +279,13 @@ export const TransporterDashboard: React.FC = () => {
                 to="/transport-updates"
                 className="text-xs font-medium text-[#D94E28] hover:underline"
               >
-                Submit / Update POD
+                Submit / Update Proof of delivery
               </Link>
             </div>
             <div className="divide-y divide-[#DDD8D0]">
               {completedDeliveries.length === 0 ? (
                 <p className="p-5 text-xs text-[#77736D]">
-                  No completed deliveries with POD yet. Update active jobs to &ldquo;Cargo Delivered&rdquo; in Transport Updates.
+                  No completed deliveries with Proof of delivery yet. Update active jobs to &ldquo;Cargo Delivered&rdquo; in Transport Updates.
                 </p>
               ) : (
                 completedDeliveries.map((pod) => (

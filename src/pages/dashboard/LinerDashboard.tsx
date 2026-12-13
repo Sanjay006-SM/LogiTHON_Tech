@@ -195,7 +195,7 @@ export const LinerDashboard: React.FC = () => {
                   <tr className="border-b border-[#DDD8D0] bg-[#F0EDE7]/70 text-[11px] font-semibold uppercase tracking-wider text-[#77736D]">
                     <th className="px-4 py-3">Booking / Ref</th>
                     <th className="px-4 py-3">Vessel & Equipment</th>
-                    <th className="px-4 py-3">POL → POD</th>
+                    <th className="px-4 py-3">Origin port → Destination port</th>
                     <th className="px-4 py-3">ETD</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3 text-right">Workspace</th>

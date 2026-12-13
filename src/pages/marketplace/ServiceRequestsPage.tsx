@@ -45,7 +45,7 @@ export const ServiceRequestsPage: React.FC = () => {
   const [includedCharges, setIncludedCharges] = useState('');
   const [excludedCharges, setExcludedCharges] = useState('');
   const [validityUntil, setValidityUntil] = useState('');
-  const [terms, setTerms] = useState('Standard DCSA / FIATA terms apply.');
+  const [terms, setTerms] = useState('Standard shipping terms apply.');
   const [airlineName, setAirlineName] = useState('');
   const [flightRouting, setFlightRouting] = useState('');
   const [ratePerKg, setRatePerKg] = useState('');
@@ -121,7 +121,7 @@ export const ServiceRequestsPage: React.FC = () => {
     setIncludedCharges(existingQuote?.included_charges.join(', ') || '');
     setExcludedCharges(existingQuote?.excluded_charges.join(', ') || '');
     setValidityUntil(existingQuote?.validity_until || '');
-    setTerms(existingQuote?.terms || 'Standard DCSA / FIATA terms apply.');
+    setTerms(existingQuote?.terms || 'Standard shipping terms apply.');
     setAirlineName(existingQuote?.airline_name || '');
     setFlightRouting(existingQuote?.flight_routing || '');
     setRatePerKg(existingQuote?.rate_per_kg ? String(existingQuote.rate_per_kg) : '');

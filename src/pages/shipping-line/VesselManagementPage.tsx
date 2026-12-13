@@ -57,7 +57,7 @@ export const VesselManagementPage: React.FC = () => {
             <thead>
               <tr className="border-b border-[#DDD8D0] bg-[#F0EDE7]/70 text-[11px] font-semibold uppercase tracking-wider text-[#77736D]">
                 <th className="px-4 py-3">Vessel &amp; Voyage</th>
-                <th className="px-4 py-3">POL → POD</th>
+                <th className="px-4 py-3">Origin port → Destination port</th>
                 <th className="px-4 py-3">ETD / ATD</th>
                 <th className="px-4 py-3">ETA / ATA</th>
                 <th className="px-4 py-3">Shipments</th>
