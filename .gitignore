@@ -32,5 +32,6 @@ backend/storage/
 
 # Logs & OS files
 *.log
+scratch/
 .DS_Store
 Thumbs.db
