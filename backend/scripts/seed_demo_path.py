@@ -134,6 +134,13 @@ DEMO_ACCOUNTS = [
 
 
 def seed_demo_accounts() -> None:
+    import os
+
+    app_env = os.getenv("APP_ENV", "development").strip().lower()
+    if app_env == "production":
+        raise RuntimeError(
+            "Refusing to run demo seed script when APP_ENV=production."
+        )
     loader = LogisticsDataLoader()
     svc = EcosystemService(data_loader=loader)
 
@@ -301,10 +308,19 @@ def _seed_demo_documents(svc: EcosystemService, exporter_user_id: str, exporter_
                     print(f"Seeded document {rec.document_id} on {shp_id} (mismatch={has_mismatch})")
             state = svc._load_state()
 
-    # Assign forwarder, transporter (+ vehicle), and customs broker to SHP-DEMO-CLEAN for milestone demo
+    # Assign forwarder, transporter (+ vehicle), and customs broker to SHP-DEMO-CLEAN, and forwarder to SHP-DEMO-MISMATCH
+    ff_prov = next((p for p in state.providers if p.contact_email.lower() == "demo.forwarder@logiconnect.local"), None)
+    mismatch_shp = next((s for s in state.shipments if s.shipment_id == "SHP-DEMO-MISMATCH"), None)
+    if mismatch_shp is not None and ff_prov is not None and ProviderCategory.FREIGHT_FORWARDER.value not in mismatch_shp.assigned_providers:
+        svc.assign_provider_direct(
+            "SHP-DEMO-MISMATCH",
+            ServiceAssignmentRequest(provider_id=ff_prov.provider_id, category=ProviderCategory.FREIGHT_FORWARDER),
+            actor_user_id=exporter_user_id,
+            actor_role="exporter",
+        )
+        state = svc._load_state()
     clean_shp = next((s for s in state.shipments if s.shipment_id == "SHP-DEMO-CLEAN"), None)
     if clean_shp is not None:
-        ff_prov = next((p for p in state.providers if p.contact_email.lower() == "demo.forwarder@logiconnect.local"), None)
         tr_prov = next((p for p in state.providers if p.contact_email.lower() == "demo.transporter@logiconnect.local"), None)
         cb_prov = next((p for p in state.providers if p.contact_email.lower() == "demo.customs@logiconnect.local"), None)
         for prov, cat in [
