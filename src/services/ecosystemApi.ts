@@ -582,6 +582,28 @@ export async function submitQuotationApi(
   return parseJson<QuotationRecord>(res);
 }
 
+export async function inviteByContactApi(
+  actorId: string,
+  role: StakeholderRole,
+  shipmentId: string,
+  payload: {
+    email?: string;
+    phone?: string;
+    category: ProviderCategory;
+    recipient_name?: string;
+  }
+): Promise<{ invite_token: string }> {
+  const res = await fetch(
+    `/api/v1/ecosystem/shipments/${encodeURIComponent(shipmentId)}/invite-contact`,
+    {
+      method: 'POST',
+      headers: buildHeaders(actorId, role),
+      body: JSON.stringify(payload),
+    }
+  );
+  return parseJson<{ invite_token: string }>(res);
+}
+
 export async function reviseQuotationApi(
   actorId: string,
   role: StakeholderRole,

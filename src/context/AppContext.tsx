@@ -17,6 +17,7 @@ import {
   inviteByContactApi,
   loginUserApi,
   recordVehicleTrackingApi,
+  reviseQuotationApi,
   registerUserApi,
   respondServiceRequestApi,
   reviewEcosystemDocumentApi,
@@ -1173,7 +1174,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const inviteStakeholder = useCallback(
-    (payload: {
+    async (payload: {
       shipmentId: string;
       name: string;
       company: string;
@@ -1182,8 +1183,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       phone: string;
       responsibilities: string;
     }) => {
+      const target = shipments.find(
+        (s) => s.id === payload.shipmentId || s.reference === payload.shipmentId
+      );
+      const refId = target?.reference || payload.shipmentId;
+      const roleToCategory: Partial<Record<StakeholderRole, 'freight_forwarder' | 'customs_broker' | 'transporter' | 'shipping_line' | 'warehouse' | 'airline' | 'ground_handler' | 'destination_agent' | 'importer'>> = {
+        freight_forwarder: 'freight_forwarder',
+        customs: 'customs_broker',
+        transporter: 'transporter',
+        shipping_liner: 'shipping_line',
+        warehouse: 'warehouse',
+        airline: 'airline',
+        ground_handler: 'ground_handler',
+        destination_agent: 'destination_agent',
+        importer: 'importer',
+      };
+      const category = roleToCategory[payload.role] ?? 'freight_forwarder';
+      if (payload.email.trim() || payload.phone.trim()) {
+        try {
+          await inviteByContactApi(user.id, user.role, refId, {
+            email: payload.email.trim() || undefined,
+            phone: payload.phone.trim() || undefined,
+            category,
+            recipient_name: payload.name.trim() || payload.company.trim(),
+          });
+          await refreshEcosystem();
+          addToast({
+            title: 'Collaboration invitation sent',
+            description: `${payload.name} (${payload.company}) invited for ${refId}.`,
+            variant: 'success',
+          });
+          return;
+        } catch (err) {
+          addToast({
+            title: 'Invitation failed',
+            description: err instanceof Error ? err.message : 'Unable to send invite.',
+            variant: 'error',
+          });
+          return;
+        }
+      }
       const { date } = nowStamp();
-      const target = shipments.find((s) => s.id === payload.shipmentId);
       const newMember: ShipmentStakeholder = {
         id: `stk-${Date.now()}`,
         shipmentId: payload.shipmentId,
@@ -1197,20 +1237,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         responsibilities: payload.responsibilities,
       };
       setStakeholders((prev) => [newMember, ...prev]);
-      pushActivity(
-        payload.shipmentId,
-        target?.reference ?? payload.shipmentId,
-        'stakeholder_invited',
-        `Invited ${payload.company}`,
-        `${payload.name} invited as ${payload.role.replace('_', ' ')} for ${target?.reference ?? 'shipment'}.`
-      );
       addToast({
         title: 'Collaboration invitation sent',
         description: `${payload.name} (${payload.company}) is now Pending.`,
         variant: 'success',
       });
     },
-    [shipments, pushActivity, addToast]
+    [shipments, user.id, user.role, refreshEcosystem, addToast]
   );
 
   const respondToInvitation = useCallback(
@@ -1914,33 +1947,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const updateQuotation = useCallback(
-    (quotationId: string, updates: Partial<FreightQuotation>) => {
-      let targetRef = '';
-      let targetShpId = '';
-      setQuotations((prev) =>
-        prev.map((q) => {
-          if (q.id !== quotationId) return q;
-          targetRef = q.shipmentRef;
-          targetShpId = q.shipmentId;
-          return { ...q, ...updates };
-        })
-      );
-      if (targetShpId && updates.status === 'Sent') {
-        pushActivity(
-          targetShpId,
-          targetRef,
-          'planning_generated',
-          `Freight quotation sent for ${targetRef}`,
-          `Estimated freight ${updates.estimatedCost ?? ''} forwarded to exporter.`
-        );
+    async (quotationId: string, updates: Partial<FreightQuotation>) => {
+      if (quotationId.startsWith('QT-')) {
+        try {
+          const numericCost = updates.estimatedCost
+            ? Number(String(updates.estimatedCost).replace(/[^0-9.]/g, ''))
+            : undefined;
+          await reviseQuotationApi(user.id, user.role, quotationId, {
+            ...(numericCost && Number.isFinite(numericCost) && numericCost > 0
+              ? { total_cost: numericCost }
+              : {}),
+            ...(updates.transitDays ? { transit_time_days: updates.transitDays } : {}),
+            ...(updates.notes ? { service_details: updates.notes, revision_note: updates.notes } : {}),
+          });
+          await refreshEcosystem();
+          addToast({
+            title: 'Quotation updated',
+            description: quotationId,
+            variant: 'success',
+          });
+          return;
+        } catch (err) {
+          addToast({
+            title: 'Quotation update failed',
+            description: err instanceof Error ? err.message : 'Unable to revise quotation.',
+            variant: 'error',
+          });
+          return;
+        }
       }
+      setQuotations((prev) =>
+        prev.map((q) => (q.id === quotationId ? { ...q, ...updates } : q))
+      );
       addToast({
         title: updates.status === 'Sent' ? 'Quotation sent to exporter' : 'Quotation updated',
-        description: targetRef,
+        description: quotationId,
         variant: 'success',
       });
     },
-    [pushActivity, addToast]
+    [user.id, user.role, refreshEcosystem, addToast]
   );
 
   const saveShipmentClearance = useCallback(
