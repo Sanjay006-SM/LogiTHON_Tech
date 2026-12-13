@@ -618,8 +618,8 @@ export const CreateShipmentPage: React.FC = () => {
       />
 
       {/* Horizontal Step Indicator */}
-      <div className="overflow-x-auto border border-[#DDD8D0] bg-white">
-        <div className="grid min-w-[680px] grid-cols-6 divide-x divide-[#DDD8D0]">
+      <div className="border border-[#DDD8D0] bg-white">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 divide-x divide-y md:divide-y-0 divide-[#DDD8D0]">
           {STEPS.map((label, idx) => {
             const isActive = idx === step;
             const isCompleted = idx < step;
