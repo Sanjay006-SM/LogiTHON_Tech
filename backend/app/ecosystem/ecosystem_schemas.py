@@ -378,6 +378,13 @@ class MilestoneHistoryEntry(BaseModel):
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+class EcosystemShipmentPortsUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    origin_port: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    destination_port: Optional[str] = Field(default=None, min_length=2, max_length=120)
+
+
 class EcosystemShipmentCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

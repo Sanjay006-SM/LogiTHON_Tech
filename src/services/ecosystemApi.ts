@@ -433,6 +433,23 @@ export async function fetchEcosystemOverview(
   return parseJson<EcosystemOverviewResponse>(res);
 }
 
+export async function updateEcosystemShipmentPortsApi(
+  actorId: string,
+  role: StakeholderRole,
+  shipmentId: string,
+  payload: { origin_port?: string; destination_port?: string }
+): Promise<EcosystemShipmentRecord> {
+  const res = await fetch(
+    `/api/v1/ecosystem/shipments/${encodeURIComponent(shipmentId)}/ports`,
+    {
+      method: 'PATCH',
+      headers: buildHeaders(actorId, role),
+      body: JSON.stringify(payload),
+    }
+  );
+  return parseJson<EcosystemShipmentRecord>(res);
+}
+
 export async function createEcosystemShipmentApi(
   actorId: string,
   role: StakeholderRole,

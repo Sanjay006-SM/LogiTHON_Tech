@@ -14,7 +14,7 @@ import { formatVolume, formatWeight } from '../../utils/formatters';
 import { canEditPlanning } from '../../utils/permissions';
 
 export const AIPlanningPage: React.FC = () => {
-  const { user, shipments, aiPlans, regeneratePlan, inviteStakeholder } = useApp();
+  const { user, shipments, aiPlans, regeneratePlan, inviteStakeholder, updateShipmentPorts } = useApp();
   const canEdit = canEditPlanning(user.role);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -267,7 +267,17 @@ export const AIPlanningPage: React.FC = () => {
             <h2 className="font-serif text-xl font-semibold text-[#1A1A1A]">
               Port Recommendations & Dwell Benchmarks
             </h2>
-            <PortRecommendation ports={plan.ports} />
+            <PortRecommendation
+              ports={plan.ports}
+              selectedPortNames={[shipment.originPort, shipment.destinationPort]}
+              onSelectPort={(port) => {
+                const isDest = port.role.toLowerCase().includes('destination');
+                void updateShipmentPorts(
+                  shipment.id,
+                  isDest ? { destination_port: port.name } : { origin_port: port.name }
+                );
+              }}
+            />
           </section>
 
           {/* Partner Recommendations */}

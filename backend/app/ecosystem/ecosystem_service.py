@@ -3097,6 +3097,29 @@ class EcosystemService:
     # ------------------------------------------------------------------
     # Shipments
     # ------------------------------------------------------------------
+    def update_shipment_ports(
+        self,
+        shipment_id: str,
+        *,
+        origin_port: Optional[str] = None,
+        destination_port: Optional[str] = None,
+        actor_user_id: str,
+    ) -> EcosystemShipmentRecord:
+        with self._lock:
+            state = self._load_state()
+            shp = next((s for s in state.shipments if s.shipment_id == shipment_id), None)
+            if shp is None:
+                raise EcosystemNotFoundError(f"Shipment '{shipment_id}' not found.")
+            if not self._user_can_access_shipment(state, shp, actor_user_id):
+                raise EcosystemAccessError("You do not have access to update ports on this shipment.")
+            if origin_port and origin_port.strip():
+                shp.origin_port = origin_port.strip()
+            if destination_port and destination_port.strip():
+                shp.destination_port = destination_port.strip()
+            shp.updated_at = datetime.now(timezone.utc)
+            self._save_state(state)
+            return shp
+
     def create_shipment(
         self,
         payload: EcosystemShipmentCreateRequest,

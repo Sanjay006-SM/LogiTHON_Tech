@@ -159,6 +159,7 @@ from app.ecosystem import (
     EcosystemOverviewResponse,
     EcosystemService,
     EcosystemShipmentCreateRequest,
+    EcosystemShipmentPortsUpdateRequest,
     EcosystemShipmentRecord,
     EcosystemShipmentTaskCreateRequest,
     EcosystemShipmentTaskRecord,
@@ -3781,6 +3782,25 @@ def create_app() -> FastAPI:
             payload,
             exporter_user_id=actor_ctx.actor_id,
             exporter_role=actor_ctx.role.value if actor_ctx.role else None,
+        )
+
+    @application.patch(
+        "/api/v1/ecosystem/shipments/{shipment_id}/ports",
+        response_model=EcosystemShipmentRecord,
+        tags=["Ecosystem"],
+        summary="Update origin or destination port for a shipment",
+    )
+    def update_ecosystem_shipment_ports(
+        shipment_id: str,
+        payload: EcosystemShipmentPortsUpdateRequest,
+        actor_ctx: AuthenticatedActorContext = Depends(require_authenticated_actor_context),
+        ecosystem_service: EcosystemService = Depends(get_ecosystem_service),
+    ) -> EcosystemShipmentRecord:
+        return ecosystem_service.update_shipment_ports(
+            shipment_id,
+            origin_port=payload.origin_port,
+            destination_port=payload.destination_port,
+            actor_user_id=actor_ctx.actor_id,
         )
 
     @application.post(

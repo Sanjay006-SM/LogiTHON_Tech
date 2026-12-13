@@ -51,6 +51,7 @@ export const ShipmentWorkspacePage: React.FC = () => {
     user,
     shipments,
     updateShipmentStatus,
+    updateShipmentPorts,
     stakeholders,
     inviteStakeholder,
     respondToInvitation,
@@ -488,7 +489,17 @@ export const ShipmentWorkspacePage: React.FC = () => {
                 selectedRouteId={selectedRouteId}
                 onSelectRoute={setSelectedRouteId}
               />
-              <PortRecommendation ports={plan.ports} />
+              <PortRecommendation
+                ports={plan.ports}
+                selectedPortNames={[shipment.originPort, shipment.destinationPort]}
+                onSelectPort={(port) => {
+                  const isDest = port.role.toLowerCase().includes('destination');
+                  void updateShipmentPorts(
+                    shipment.id,
+                    isDest ? { destination_port: port.name } : { origin_port: port.name }
+                  );
+                }}
+              />
             </>
           ) : (
             <EmptyState

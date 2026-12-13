@@ -22,6 +22,7 @@ import {
   saveContainerAllocationApi,
   saveCustomsClearanceApi,
   setSessionAuthToken,
+  updateEcosystemShipmentPortsApi,
   updateMilestoneApi,
   updateProfileApi,
   updateShipmentTaskApi,
@@ -125,6 +126,10 @@ interface AppContextValue {
     data: Omit<Shipment, 'id' | 'status' | 'lastUpdated' | 'createdAt'>
   ) => Promise<EcosystemShipmentRecord>;
   updateShipmentStatus: (shipmentId: string, status: ShipmentStatus) => void;
+  updateShipmentPorts: (
+    shipmentId: string,
+    payload: { origin_port?: string; destination_port?: string }
+  ) => Promise<void>;
 
   stakeholders: ShipmentStakeholder[];
   inviteStakeholder: (payload: {
@@ -1028,6 +1033,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return newShipment;
     },
     [user, pushActivity, addToast, backendStatus.connected, refreshEcosystem]
+  );
+
+  const updateShipmentPorts = useCallback(
+    async (
+      shipmentId: string,
+      payload: { origin_port?: string; destination_port?: string }
+    ) => {
+      const target = shipments.find((s) => s.id === shipmentId || s.reference === shipmentId);
+      const refId = target?.reference || shipmentId;
+      await updateEcosystemShipmentPortsApi(user.id, user.role, refId, payload);
+      await refreshEcosystem();
+      addToast({
+        title: 'Port selection saved',
+        description: payload.destination_port
+          ? `Destination port updated to ${payload.destination_port}.`
+          : `Origin port updated to ${payload.origin_port}.`,
+        variant: 'success',
+      });
+    },
+    [shipments, user.id, user.role, refreshEcosystem, addToast]
   );
 
   const createEcosystemShipment = useCallback(
@@ -2140,6 +2165,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createShipment,
         createEcosystemShipment,
         updateShipmentStatus,
+        updateShipmentPorts,
         stakeholders,
         inviteStakeholder,
         respondToInvitation,

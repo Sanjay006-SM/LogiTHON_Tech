@@ -109,6 +109,34 @@ export const CreateShipmentPage: React.FC = () => {
   const [errors, setErrors] = useState<WizardError[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
+  const [recommendedPortsOpen, setRecommendedPortsOpen] = useState(false);
+  const [recommendedPortsLoading, setRecommendedPortsLoading] = useState(false);
+  const [catalogPorts, setCatalogPorts] = useState<Array<{
+    id?: string;
+    name: string;
+    code?: string;
+    country: string;
+    mode?: string;
+  }>>([]);
+
+  const handleLoadRecommendedPorts = async () => {
+    setRecommendedPortsOpen((prev) => !prev);
+    if (catalogPorts.length > 0) return;
+    setRecommendedPortsLoading(true);
+    try {
+      const res = await fetch('/api/v1/ports');
+      if (res.ok) {
+        const data = await res.json();
+        const records = Array.isArray(data?.records) ? data.records : Array.isArray(data) ? data : [];
+        setCatalogPorts(records);
+      }
+    } catch {
+      // ignore fetch error
+    } finally {
+      setRecommendedPortsLoading(false);
+    }
+  };
+
   // Track manual edits so smart auto-fill never overwrites user-customized fields
   const [hsTouched, setHsTouched] = useState(false);
   const [qtyTouched, setQtyTouched] = useState(false);
@@ -338,37 +366,46 @@ export const CreateShipmentPage: React.FC = () => {
       setConsigneeDetails('Emirates Botanicals & Diagnostics Trading LLC, Al Quoz, Dubai, UAE');
       setIncoterms('CIP Dubai Airport');
     } else {
-      setName('Malabar Black Pepper Lot — Hamburg Export');
-      setCargoCategory('Agricultural & Food Products');
-      setHsCode('0904.11');
-      setCargoDescription('Steam-sterilized Malabar black pepper in 25 kg multi-wall kraft bags, palletized and shrink-wrapped.');
-      setPackagesCount('160');
-      setQuantity('160 × 25 kg Kraft Bags (1 × 20ft FCL)');
-      setWeightKg('4000');
+      setName('Tiruppur Cotton Garments — Dubai Export');
+      setCargoCategory('Textiles & Apparel');
+      setHsCode('6109.10');
+      setCargoDescription('100% combed cotton knitwear packed in export cartons on heat-treated pallets.');
+      setPackagesCount('120');
+      setQuantity('120 Cartons (6 Pallets, LCL)');
+      setWeightKg('1850');
       setLengthCm('120');
       setWidthCm('100');
-      setHeightCm('140');
-      setVolumeCbm('18.5');
-      setPackagingType('20ft Dry Container (FCL)');
-      setServiceModeDetail('FCL');
+      setHeightCm('120');
+      setVolumeCbm('8.6');
+      setPackagingType('ISPM-15 Certified Timber Crates (LCL)');
+      setServiceModeDetail('LCL');
       setContainerQuantity('1');
-      setSpecialRequirements(['Moisture barrier / Desiccants', 'Phytosanitary inspection', 'ISPM-15 certified timber']);
+      setSpecialRequirements(['Moisture barrier / Desiccants', 'ISPM-15 certified timber']);
       setIsDangerousGoods(false);
       setDgUnNumber('');
+      setOriginCountry('India');
+      setOriginLocation('Tiruppur, Tamil Nadu');
       setOriginPort('Chennai Port (INMAA)');
-      setDestinationCountry('Germany');
-      setDestinationLocation('Hamburg');
-      setDestinationPort('Port of Hamburg (DEHAM)');
-      setPreferredPorts('Chennai Port (INMAA) -> Port of Hamburg (DEHAM)');
-      setConsigneeDetails('Rheinland Botanicals GmbH, Speicherstadt 14, 20457 Hamburg, Germany');
-      setIncoterms('CIF Hamburg');
+      setDestinationCountry('UAE');
+      setDestinationLocation('Dubai');
+      setDestinationPort('Port of Jebel Ali (AEDXB)');
+      setPreferredPorts('Chennai Port (INMAA) -> Port of Jebel Ali (AEDXB)');
+      setConsigneeDetails('Al Wasl Apparel Trading LLC, Al Quoz, Dubai, UAE');
+      setIncoterms('FOB Chennai');
     }
 
+    setHsTouched(true);
+    setQtyTouched(true);
+    setVolTouched(true);
+    setDestLocTouched(true);
+    setPrefPortsTouched(true);
+    setEtdTouched(true);
+    setEtaTouched(true);
     setCargoReadyDate(readyIso);
     setExpectedDeparture(etdIso);
     setExpectedArrival(etaIso);
-    setSpecialInstructions('Keep dry and away from strong odors; provide pre-shipment inspection certificate.');
-    setNotes('Demo shipment details auto-filled for quick testing.');
+    setSpecialInstructions('Keep dry and away from moisture; pack in export-grade cartons.');
+    setNotes('Sample shipment loaded for quick creation.');
     setStep(5);
   };
 
@@ -563,7 +600,7 @@ export const CreateShipmentPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-sm border border-[#D94E28] bg-[#FDF0ED] px-3.5 py-2 text-xs font-medium text-[#D94E28] hover:bg-[#D94E28] hover:text-white transition-colors"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              Fill Demo Details
+              Load sample shipment
             </button>
             {shipments.length > 0 && (
               <button
@@ -1028,6 +1065,67 @@ export const CreateShipmentPage: React.FC = () => {
                   className="w-full rounded-sm border border-[#DDD8D0] bg-[#FAF8F5] px-3 py-2 text-sm focus:border-[#1A1A1A] focus:bg-white focus:outline-none"
                 />
               </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#57534E]">
+                  Need help choosing ports?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleLoadRecommendedPorts()}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-[#1A1A1A] bg-white px-3 py-1.5 text-xs font-medium text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white transition-colors"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#D94E28]" />
+                  {recommendedPortsOpen ? 'Hide port options' : 'Recommend ports'}
+                </button>
+              </div>
+
+              {recommendedPortsOpen && (
+                <div className="border border-[#DDD8D0] bg-[#FAF8F5] p-3 space-y-2">
+                  {recommendedPortsLoading ? (
+                    <p className="text-xs text-[#57534E]">Loading ports from catalog...</p>
+                  ) : catalogPorts.length === 0 ? (
+                    <p className="text-xs text-[#57534E]">No catalog ports returned. Enter port names manually below.</p>
+                  ) : (
+                    <div className="divide-y divide-[#DDD8D0] border border-[#DDD8D0] bg-white">
+                      {catalogPorts.slice(0, 8).map((p) => {
+                        const displayName = p.code ? `${p.name} (${p.code})` : p.name;
+                        const isOriginMatch =
+                          p.country.toLowerCase() === originCountry.trim().toLowerCase() ||
+                          p.country.toLowerCase() === 'india';
+                        return (
+                          <div
+                            key={`${p.name}-${p.code || ''}`}
+                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+                          >
+                            <div>
+                              <span className="font-medium text-[#1A1A1A]">{displayName}</span>
+                              <span className="ml-2 text-[#57534E]">
+                                {p.country} · {isOriginMatch ? 'Origin candidate' : 'Destination candidate'}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isOriginMatch) {
+                                  setOriginPort(displayName);
+                                } else {
+                                  setDestinationPort(displayName);
+                                }
+                              }}
+                              className="inline-flex min-h-[36px] items-center rounded-sm border border-[#D94E28] bg-[#FDF0ED] px-2.5 py-1 text-xs font-medium text-[#D94E28] hover:bg-[#D94E28] hover:text-white transition-colors"
+                            >
+                              Use this port
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
