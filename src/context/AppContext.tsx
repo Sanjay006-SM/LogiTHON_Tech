@@ -280,9 +280,40 @@ function nowStamp(): { date: string; time: string; full: string } {
   return { date, time, full: `${date} ${time}` };
 }
 
+const USER_SESSION_KEY = 'logiconnect_auth_user';
+
+function loadStoredSession(): { authenticated: boolean; profile: UserProfile } {
+  try {
+    const token = getSessionAuthToken();
+    const raw = sessionStorage.getItem(USER_SESSION_KEY);
+    if (token && raw) {
+      const parsed = JSON.parse(raw) as UserProfile;
+      if (parsed && parsed.id && parsed.role) {
+        return { authenticated: true, profile: parsed };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { authenticated: false, profile: createBlankProfile('exporter') };
+}
+
+function saveStoredSession(profile: UserProfile | null): void {
+  try {
+    if (profile) {
+      sessionStorage.setItem(USER_SESSION_KEY, JSON.stringify(profile));
+    } else {
+      sessionStorage.removeItem(USER_SESSION_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [user, setUser] = useState<UserProfile>(() => createBlankProfile('exporter'));
+  const [initialSession] = useState(() => loadStoredSession());
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(initialSession.authenticated);
+  const [user, setUser] = useState<UserProfile>(initialSession.profile);
   const [shipments, setShipments] = useState<Shipment[]>(INITIAL_SHIPMENTS);
   const [stakeholders, setStakeholders] = useState<ShipmentStakeholder[]>(INITIAL_STAKEHOLDERS);
   const [documents, setDocuments] = useState<DocumentItem[]>(INITIAL_DOCUMENTS);
@@ -784,6 +815,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         avatarInitials: initials || 'LC',
       };
       resetWorkspaceCollections();
+      saveStoredSession(nextProfile);
       setUser(nextProfile);
       setIsAuthenticated(true);
       addToast({
@@ -844,7 +876,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .toUpperCase()
         .slice(0, 2);
       resetWorkspaceCollections();
-      setUser({
+      const nextRegProfile: UserProfile = {
         ...createBlankProfile(mappedRole),
         id: resp.user.user_id,
         name: resp.user.name,
@@ -855,7 +887,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         location: [resp.user.location, resp.user.country].filter(Boolean).join(', '),
         role: mappedRole,
         avatarInitials: initials || 'LC',
-      });
+      };
+      saveStoredSession(nextRegProfile);
+      setUser(nextRegProfile);
       setIsAuthenticated(true);
       addToast({
         title: 'Workspace account created',
@@ -869,6 +903,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const logout = useCallback(() => {
     setSessionAuthToken(null);
+    saveStoredSession(null);
     setIsAuthenticated(false);
     resetWorkspaceCollections();
     setUser(createBlankProfile('exporter'));

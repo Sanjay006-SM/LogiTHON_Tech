@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -35,6 +35,17 @@ export const ClearanceManagementPage: React.FC = () => {
 
   const activeRecord =
     clearances.find((c) => c.id === selected?.id) ?? clearances[0] ?? null;
+
+  useEffect(() => {
+    if (!activeRecord) return;
+    setTargetShipmentId(activeRecord.shipmentId);
+    setDeclarationRef(activeRecord.declarationRef);
+    setHsCode(activeRecord.hsCode);
+    setCommercialValue(activeRecord.commercialValue);
+    setNotes(activeRecord.notes);
+    setPendingReq(activeRecord.pendingRequirement);
+    setNextStatus(activeRecord.status);
+  }, [activeRecord]);
 
   const handleSelect = (rec: ClearanceRecord) => {
     setSelected(rec);
