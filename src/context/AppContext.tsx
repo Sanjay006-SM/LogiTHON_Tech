@@ -14,7 +14,9 @@ import {
   fetchEcosystemOverview,
   fromBackendRole,
   getSessionAuthToken,
+  inviteByContactApi,
   loginUserApi,
+  recordVehicleTrackingApi,
   registerUserApi,
   respondServiceRequestApi,
   reviewEcosystemDocumentApi,
@@ -1757,14 +1759,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const respondToTransportAssignment = useCallback(
-    (assignmentId: string, decision: 'Accepted' | 'Rejected', reason?: string) => {
-      let targetRef = '';
-      let targetShpId = '';
+    async (assignmentId: string, decision: 'Accepted' | 'Rejected', reason?: string) => {
+      const current = transportAssignments.find((a) => a.id === assignmentId);
+      const targetRef = current?.shipmentRef ?? '';
+      if (assignmentId.startsWith('SRQ-')) {
+        try {
+          await respondServiceRequestApi(
+            user.id,
+            user.role,
+            assignmentId,
+            decision === 'Accepted' ? 'accept' : 'reject',
+            reason ?? (decision === 'Accepted' ? 'Transporter accepted assignment.' : 'Capacity unavailable')
+          );
+          await refreshEcosystem();
+          addToast({
+            title: `Assignment ${decision}`,
+            description: targetRef || assignmentId,
+            variant: decision === 'Accepted' ? 'success' : 'warning',
+          });
+          return;
+        } catch (err) {
+          addToast({
+            title: 'Failed to update assignment',
+            description: err instanceof Error ? err.message : 'Backend rejected assignment response.',
+            variant: 'error',
+          });
+          return;
+        }
+      }
       setTransportAssignments((prev) =>
         prev.map((a) => {
           if (a.id !== assignmentId) return a;
-          targetRef = a.shipmentRef;
-          targetShpId = a.shipmentId;
           const nextStage: TransportStage =
             decision === 'Accepted' ? 'Assignment Accepted' : a.stage;
           return {
@@ -1772,42 +1797,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             decision,
             rejectionReason: reason,
             stage: nextStage,
-            updates: [
-              {
-                id: `tu-${Date.now()}`,
-                stage: nextStage,
-                timestamp: nowStamp().full,
-                location: a.pickupLocation,
-                remarks:
-                  decision === 'Accepted'
-                    ? 'Transporter accepted haulage assignment.'
-                    : `Assignment rejected: ${reason || 'Capacity unavailable'}`,
-              },
-              ...a.updates,
-            ],
           };
         })
       );
-      if (targetShpId) {
-        pushActivity(
-          targetShpId,
-          targetRef,
-          'transport_updated',
-          `Transport assignment ${decision.toLowerCase()} (${targetRef})`,
-          reason ? `Reason: ${reason}` : 'Vehicle dispatch preparation active.'
-        );
-      }
       addToast({
         title: `Assignment ${decision}`,
         description: targetRef,
         variant: decision === 'Accepted' ? 'success' : 'warning',
       });
     },
-    [pushActivity, addToast]
+    [transportAssignments, user.id, user.role, refreshEcosystem, addToast]
   );
 
   const updateTransportStage = useCallback(
-    (
+    async (
       assignmentId: string,
       payload: {
         stage: TransportStage;
@@ -1817,42 +1820,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         documentAttached?: string;
       }
     ) => {
-      let targetRef = '';
-      let targetShpId = '';
-      setTransportAssignments((prev) =>
-        prev.map((a) => {
-          if (a.id !== assignmentId) return a;
-          targetRef = a.shipmentRef;
-          targetShpId = a.shipmentId;
-          return {
-            ...a,
-            stage: payload.stage,
-            updates: [
-              {
-                id: `tu-${Date.now()}`,
-                ...payload,
-              },
-              ...a.updates,
-            ],
-          };
-        })
-      );
-      if (targetShpId) {
-        pushActivity(
-          targetShpId,
-          targetRef,
-          'transport_updated',
-          `Transport stage updated: ${payload.stage}`,
-          `${payload.location} — ${payload.remarks}`
-        );
+      const current = transportAssignments.find((a) => a.id === assignmentId);
+      const targetRef = current?.shipmentRef || assignmentId;
+      const stageMap: Record<TransportStage, 'assigned' | 'en_route_to_pickup' | 'cargo_picked_up' | 'in_transit' | 'reached_port_or_airport' | 'delivered'> = {
+        'Assignment Received': 'assigned',
+        'Assignment Accepted': 'assigned',
+        'Vehicle Dispatched': 'en_route_to_pickup',
+        'Cargo Picked Up': 'cargo_picked_up',
+        'In Transit': 'in_transit',
+        'Reached Port': 'reached_port_or_airport',
+        'Cargo Delivered': 'delivered',
+      };
+      try {
+        await recordVehicleTrackingApi(user.id, user.role, targetRef, {
+          status: stageMap[payload.stage] ?? 'in_transit',
+          location: payload.location || current?.pickupLocation || 'En route',
+          note: payload.remarks,
+          source: 'manual_update',
+        });
+        await refreshEcosystem();
+        addToast({
+          title: `Transport updated to ${payload.stage}`,
+          description: `${targetRef} · ${payload.location}`,
+          variant: 'success',
+        });
+      } catch (err) {
+        addToast({
+          title: 'Transport update failed',
+          description: err instanceof Error ? err.message : 'Unable to save transport stage.',
+          variant: 'error',
+        });
       }
-      addToast({
-        title: `Transport updated to ${payload.stage}`,
-        description: `${targetRef} · ${payload.location}`,
-        variant: 'success',
-      });
     },
-    [pushActivity, addToast]
+    [transportAssignments, user.id, user.role, refreshEcosystem, addToast]
   );
 
   const updateVehicleDriver = useCallback(

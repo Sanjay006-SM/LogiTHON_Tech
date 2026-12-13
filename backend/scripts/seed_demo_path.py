@@ -29,7 +29,10 @@ from app.ecosystem.ecosystem_schemas import (
     ProviderAccount,
     ProviderCategory,
     RegisteredUserRecord,
+    ServiceAssignmentRequest,
+    ServiceCategory,
     ShipmentTransportMode,
+    VehicleDetailsSubmitRequest,
     VerificationStatusEnum,
 )
 from app.ecosystem.ecosystem_service import EcosystemService, _hash_password
@@ -297,6 +300,47 @@ def _seed_demo_documents(svc: EcosystemService, exporter_user_id: str, exporter_
                     svc._save_state(st)
                     print(f"Seeded document {rec.document_id} on {shp_id} (mismatch={has_mismatch})")
             state = svc._load_state()
+
+    # Assign forwarder, transporter (+ vehicle), and customs broker to SHP-DEMO-CLEAN for milestone demo
+    clean_shp = next((s for s in state.shipments if s.shipment_id == "SHP-DEMO-CLEAN"), None)
+    if clean_shp is not None:
+        ff_prov = next((p for p in state.providers if p.contact_email.lower() == "demo.forwarder@logiconnect.local"), None)
+        tr_prov = next((p for p in state.providers if p.contact_email.lower() == "demo.transporter@logiconnect.local"), None)
+        cb_prov = next((p for p in state.providers if p.contact_email.lower() == "demo.customs@logiconnect.local"), None)
+        for prov, cat in [
+            (ff_prov, ProviderCategory.FREIGHT_FORWARDER),
+            (tr_prov, ProviderCategory.TRANSPORTER),
+            (cb_prov, ProviderCategory.CUSTOMS_BROKER),
+        ]:
+            if prov is not None and cat.value not in clean_shp.assigned_providers:
+                svc.assign_provider_direct(
+                    "SHP-DEMO-CLEAN",
+                    ServiceAssignmentRequest(
+                        provider_id=prov.provider_id,
+                        category=cat,
+                    ),
+                    actor_user_id=exporter_user_id,
+                    actor_role="exporter",
+                )
+        state = svc._load_state()
+        if tr_prov is not None and not any(v.shipment_id == "SHP-DEMO-CLEAN" for v in state.vehicles):
+            svc.submit_vehicle_details(
+                "SHP-DEMO-CLEAN",
+                VehicleDetailsSubmitRequest(
+                    vehicle_number="TN-39-LC-2026",
+                    vehicle_type="LCV 7T",
+                    vehicle_capacity="7,000 kg",
+                    driver_name="Murugan S",
+                    driver_contact="+91 98422 33003",
+                    transport_company_name=tr_prov.company_name,
+                    pickup_location="Tiruppur, Tamil Nadu",
+                    delivery_destination="Chennai Port (INMAA)",
+                    expected_departure_time="2026-12-20T09:00",
+                    expected_arrival_time="2026-12-20T18:00",
+                ),
+                actor_user_id=tr_prov.user_id,
+                actor_role="transporter",
+            )
 
 
 if __name__ == "__main__":
