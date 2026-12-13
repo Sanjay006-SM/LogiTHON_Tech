@@ -153,3 +153,30 @@
 .leaflet-control-zoom a:hover {
   background-color: #F0EDE7 !important;
 }
+
+/* Authenticated AppShell readability & mobile tap-target rules (scoped to .designer-workspace; never affects /, /login, /register) */
+.designer-workspace {
+  font-size: 14px;
+  --color-muted: #57534E;
+  --text-muted: #57534E;
+}
+
+.designer-workspace .text-\[9px\],
+.designer-workspace .text-\[10px\],
+.designer-workspace .text-\[11px\] {
+  font-size: 0.75rem !important;
+  line-height: 1.4 !important;
+}
+
+.designer-workspace .text-\[\#77736D\] {
+  color: #57534E !important;
+}
+
+@media (max-width: 767px) {
+  .designer-workspace button:not([aria-label^="What is"]),
+  .designer-workspace a.rounded-sm,
+  .designer-workspace select,
+  .designer-workspace input:not([type="checkbox"]):not([type="radio"]) {
+    min-height: 44px;
+  }
+}
