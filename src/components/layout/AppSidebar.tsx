@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
+  BarChart3,
   FileText,
   LayoutDashboard,
   MessageSquare,
@@ -84,7 +85,13 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
     };
   }, [user.id, user.role]);
 
-  const dashboardPath = ROLE_DASHBOARD_PATH[user.role];
+  const showPreview = import.meta.env.VITE_SHOW_PREVIEW === 'true';
+  const isPreviewDashboardRole =
+    user.role === 'shipping_liner' || user.role === 'warehouse';
+  const dashboardPath =
+    !showPreview && isPreviewDashboardRole
+      ? '/shipments'
+      : ROLE_DASHBOARD_PATH[user.role];
 
   const primaryNavItems: NavItem[] = [
     {
@@ -120,6 +127,16 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       badge: openTasksCount > 0 ? openTasksCount : undefined,
       matchPaths: ['/documents', '/tasks'],
     },
+    ...(showPreview
+      ? [
+          {
+            label: 'Analytics (Preview)',
+            to: '/analytics',
+            icon: BarChart3,
+            matchPaths: ['/analytics'],
+          },
+        ]
+      : []),
   ];
 
   const isItemActive = (item: NavItem) => {
