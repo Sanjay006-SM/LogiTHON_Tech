@@ -64,6 +64,20 @@ const SHAREABLE_PARTNERS: { key: ProviderCategory; label: string }[] = [
   { key: 'shipping_line', label: 'Shipping Line' },
 ];
 
+const PLAIN_DOC_STATUS: Record<string, { label: string; style: string }> = {
+  UPLOADED: { label: 'Waiting', style: 'bg-[#EDF3FC] text-[#1D4ED8]' },
+  UNDER_REVIEW: { label: 'Checking', style: 'bg-[#FEF7EA] text-[#9A5B13]' },
+  REJECTED: { label: 'Needs fix', style: 'bg-[#FDF0ED] text-[#B42318]' },
+  APPROVED: { label: 'Approved', style: 'bg-[#EBF5EF] text-[#1E5631]' },
+  SUPERSEDED: { label: 'Replaced', style: 'bg-[#F0EDE7] text-[#57534E]' },
+};
+
+function formatFieldLabel(key: string): string {
+  return key
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> = ({
   shipments,
   documents,
@@ -72,6 +86,8 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
 }) => {
   const { user, addToast } = useApp();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const correctedFileInputRef = useRef<HTMLInputElement>(null);
+  const [reuploadTarget, setReuploadTarget] = useState<EcosystemDocumentRecord | null>(null);
 
   const roleOptions = useMemo(
     () => ROLE_UPLOAD_OPTIONS[user.role] ?? ROLE_UPLOAD_OPTIONS.exporter,
@@ -92,7 +108,7 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
 
   const [editingDoc, setEditingDoc] = useState<EcosystemDocumentRecord | null>(null);
   const [editType, setEditType] = useState<EcosystemDocumentType>('commercial_invoice');
-  const [editFieldsJson, setEditFieldsJson] = useState<string>('{}');
+  const [editFieldsMap, setEditFieldsMap] = useState<Record<string, string>>({});
   const [editShared, setEditShared] = useState<ProviderCategory[]>([]);
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -351,21 +367,74 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
   const openEditModal = (doc: EcosystemDocumentRecord) => {
     setEditingDoc(doc);
     setEditType(doc.document_type);
-    setEditFieldsJson(JSON.stringify(doc.extracted_fields ?? {}, null, 2));
+    const raw = doc.extracted_fields ?? {};
+    const mapped: Record<string, string> = {};
+    Object.entries(raw).forEach(([k, v]) => {
+      mapped[k] = v === null || v === undefined ? '' : String(v);
+    });
+    if (Object.keys(mapped).length === 0) {
+      mapped.gross_weight = '';
+      mapped.invoice_number = '';
+      mapped.hs_code = '';
+    }
+    setEditFieldsMap(mapped);
     setEditShared(doc.allowed_categories ?? []);
+  };
+
+  const handleCorrectedFileSelected = async (fileList: FileList | null) => {
+    const file = fileList?.[0];
+    const target = reuploadTarget;
+    setReuploadTarget(null);
+    if (correctedFileInputRef.current) correctedFileInputRef.current.value = '';
+    if (!file || !target) return;
+
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    if (!ACCEPTED_EXTENSIONS.has(ext)) {
+      addToast({
+        title: 'Unsupported file format',
+        description: 'Allowed formats: PDF, DOCX, JPG, PNG.',
+        variant: 'error',
+      });
+      return;
+    }
+
+    try {
+      const uploaded = await uploadEcosystemDocumentBinaryApi(
+        user.id,
+        user.role,
+        target.shipment_id,
+        file,
+        target.document_type,
+        `Corrected version uploaded for ${target.file_name}`
+      );
+      addToast({
+        title: `Uploaded corrected version (v${uploaded.version})`,
+        description: `${uploaded.file_name} replaced previous version.`,
+        variant: 'success',
+      });
+      await onRefresh();
+    } catch (err) {
+      addToast({
+        title: 'Corrected upload failed',
+        description: err instanceof Error ? err.message : 'Unable to upload corrected file.',
+        variant: 'error',
+      });
+    }
   };
 
   const saveEdit = async () => {
     if (!editingDoc) return;
     setSavingEdit(true);
     try {
-      let parsedFields: Record<string, unknown> | undefined;
-      if (editFieldsJson.trim()) {
-        parsedFields = JSON.parse(editFieldsJson) as Record<string, unknown>;
-      }
+      const cleanedFields: Record<string, string> = {};
+      Object.entries(editFieldsMap).forEach(([k, v]) => {
+        if (v.trim() !== '') {
+          cleanedFields[k] = v.trim();
+        }
+      });
       await updateEcosystemDocumentApi(user.id, user.role, editingDoc.document_id, {
         document_type: editType,
-        extracted_fields: parsedFields,
+        extracted_fields: cleanedFields,
         shared_categories: editShared,
       });
       addToast({
@@ -378,7 +447,7 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
     } catch (err) {
       addToast({
         title: 'Update failed',
-        description: err instanceof Error ? err.message : 'Check JSON syntax or permissions.',
+        description: err instanceof Error ? err.message : 'Unable to save document changes.',
         variant: 'error',
       });
     } finally {
@@ -550,12 +619,19 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
               className="rounded-sm border border-[#DDD8D0] bg-[#FAF8F5] px-2.5 py-1.5 text-xs"
             >
               <option value="all">All Statuses</option>
-              <option value="UPLOADED">Uploaded</option>
-              <option value="UNDER_REVIEW">Under Review</option>
+              <option value="UPLOADED">Waiting</option>
+              <option value="UNDER_REVIEW">Checking</option>
+              <option value="REJECTED">Needs fix</option>
               <option value="APPROVED">Approved</option>
-              <option value="REJECTED">Rejected</option>
-              <option value="SUPERSEDED">Superseded</option>
+              <option value="SUPERSEDED">Replaced</option>
             </select>
+            <input
+              ref={correctedFileInputRef}
+              type="file"
+              accept=".pdf,.docx,.jpg,.jpeg,.png"
+              onChange={(e) => void handleCorrectedFileSelected(e.target.files)}
+              className="hidden"
+            />
           </div>
         </div>
       </div>
@@ -578,6 +654,21 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
             const canDelete =
               doc.uploaded_by_user_id === user.id || user.role === 'exporter' || user.role === 'admin';
             const mismatches = (doc.field_comparison ?? []).filter((c) => c.status === 'mismatch');
+            const effectiveStatus =
+              mismatches.length > 0 && (doc.status === 'UPLOADED' || doc.status === 'UNDER_REVIEW')
+                ? 'REJECTED'
+                : doc.status;
+            const statusMeta = PLAIN_DOC_STATUS[effectiveStatus] ?? {
+              label: doc.status,
+              style: 'bg-[#EDF3FC] text-[#1D4ED8]',
+            };
+            const versionSiblings = documents
+              .filter(
+                (d) =>
+                  d.shipment_id === doc.shipment_id &&
+                  d.document_type === doc.document_type
+              )
+              .sort((a, b) => b.version - a.version);
 
             return (
               <div
@@ -595,8 +686,8 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
                       <span className="rounded-sm bg-[#F9EAE3] px-2 py-0.5 text-[10px] font-semibold text-[#A53518]">
                         {cat}
                       </span>
-                      <span className="rounded-sm bg-[#EDF3FC] px-2 py-0.5 text-[10px] font-medium text-[#1D4ED8]">
-                        {doc.status}
+                      <span className={`rounded-sm px-2 py-0.5 text-xs font-medium ${statusMeta.style}`}>
+                        {statusMeta.label}
                       </span>
                       {doc.ai_detected_type && (
                         <span className="inline-flex items-center gap-1 rounded-sm border border-[#DDD8D0] bg-[#FAF8F5] px-2 py-0.5 text-[10px] text-[#4F4B45]">
@@ -623,9 +714,10 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
                       <Sparkles className="h-3.5 w-3.5" />
                       {analyzingId === doc.document_id ? 'Analyzing...' : 'Analyze with AI'}
                     </button>
-                    {['customs', 'freight_forwarder', 'exporter', 'shipping_liner', 'airline'].includes(
+                    {['customs', 'freight_forwarder', 'shipping_liner', 'airline'].includes(
                       user.role
                     ) &&
+                      doc.uploaded_by_user_id !== user.id &&
                       doc.status !== 'SUPERSEDED' && (
                         <>
                           <button
@@ -662,13 +754,26 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
                       <Download className="h-3.5 w-3.5" />
                       Download
                     </button>
+                    {doc.status !== 'SUPERSEDED' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReuploadTarget(doc);
+                          correctedFileInputRef.current?.click();
+                        }}
+                        className="inline-flex items-center gap-1 rounded-sm border border-[#D94E28] bg-white px-2.5 py-1 text-xs font-medium text-[#D94E28] hover:bg-[#FDF0ED]"
+                      >
+                        <UploadCloud className="h-3.5 w-3.5" />
+                        Upload corrected version
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => openEditModal(doc)}
                       className="inline-flex items-center gap-1 rounded-sm border border-[#DDD8D0] bg-white px-2.5 py-1 text-xs text-[#1A1A1A] hover:bg-[#FAF8F5]"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
-                      Correct / Share
+                      Edit Fields &amp; Share
                     </button>
                     <button
                       type="button"
@@ -735,6 +840,18 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
                               ? ` (Shipment: ${c.shipment_value})`
                               : ''}
                           </div>
+                        ))}
+                      </div>
+                    )}
+                    {versionSiblings.length > 1 && (
+                      <div className="pt-1 text-xs text-[#57534E]">
+                        <span className="font-medium text-[#1A1A1A]">Version history: </span>
+                        {versionSiblings.map((vs, idx) => (
+                          <span key={vs.document_id}>
+                            {idx > 0 ? ' · ' : ''}
+                            v{vs.version} ({vs.file_name} —{' '}
+                            {(PLAIN_DOC_STATUS[vs.status] ?? { label: vs.status }).label})
+                          </span>
                         ))}
                       </div>
                     )}
@@ -833,16 +950,35 @@ export const SimplifiedDocumentCenter: React.FC<SimplifiedDocumentCenterProps> =
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[#1A1A1A] mb-1">
-                Extracted Fields (JSON)
-              </label>
-              <textarea
-                rows={4}
-                value={editFieldsJson}
-                onChange={(e) => setEditFieldsJson(e.target.value)}
-                className="w-full rounded-sm border border-[#DDD8D0] bg-[#FAF8F5] p-2 font-mono text-xs"
-              />
+            <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
+              <p className="block text-xs font-medium text-[#1A1A1A]">
+                Document Fields
+              </p>
+              {Object.entries(editFieldsMap).map(([fieldKey, fieldVal]) => {
+                const inputId = `edit-doc-field-${fieldKey}`;
+                return (
+                  <div key={fieldKey}>
+                    <label
+                      htmlFor={inputId}
+                      className="block text-xs font-medium text-[#57534E] mb-1"
+                    >
+                      {formatFieldLabel(fieldKey)}
+                    </label>
+                    <input
+                      id={inputId}
+                      type="text"
+                      value={fieldVal}
+                      onChange={(e) =>
+                        setEditFieldsMap((prev) => ({
+                          ...prev,
+                          [fieldKey]: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-sm border border-[#DDD8D0] bg-[#FAF8F5] px-3 py-2 text-sm text-[#1A1A1A]"
+                    />
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#DDD8D0]">

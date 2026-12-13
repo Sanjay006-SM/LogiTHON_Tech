@@ -23,9 +23,13 @@ load_dotenv(BACKEND_ROOT / ".env")
 
 from app.data_loader import LogisticsDataLoader
 from app.ecosystem.ecosystem_schemas import (
+    EcosystemDocumentStatus,
+    EcosystemDocumentType,
+    EcosystemShipmentCreateRequest,
     ProviderAccount,
     ProviderCategory,
     RegisteredUserRecord,
+    ShipmentTransportMode,
     VerificationStatusEnum,
 )
 from app.ecosystem.ecosystem_service import EcosystemService, _hash_password
@@ -210,6 +214,89 @@ def seed_demo_accounts() -> None:
             svc._save_state(state)
         else:
             print("All demo accounts already exist (idempotent).")
+
+    # Seed one clean document set and one set with a deliberate weight mismatch
+    exporter_user = next(
+        (u for u in svc._load_state().users if u.email.lower() == "demo.exporter@logiconnect.local"),
+        None,
+    )
+    if exporter_user is not None:
+        _seed_demo_documents(svc, exporter_user.user_id, exporter_user.company)
+
+
+def _seed_demo_documents(svc: EcosystemService, exporter_user_id: str, exporter_company: str) -> None:
+    state = svc._load_state()
+    fixtures = [
+        ("SHP-DEMO-CLEAN", "Tiruppur Garments — Clean Set", "1850 kg", False),
+        ("SHP-DEMO-MISMATCH", "Tiruppur Garments — Weight Mismatch", "2450 kg", True),
+    ]
+    sample_pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+    for shp_id, shp_name, doc_weight, has_mismatch in fixtures:
+        if not any(s.shipment_id == shp_id for s in state.shipments):
+            svc.create_shipment(
+                EcosystemShipmentCreateRequest(
+                    shipment_id=shp_id,
+                    transport_mode=ShipmentTransportMode.SEA_FREIGHT,
+                    shipment_name=shp_name,
+                    exporter_name=exporter_company,
+                    origin="Tiruppur, Tamil Nadu",
+                    origin_port="Chennai Port (INMAA)",
+                    destination="Dubai",
+                    destination_port="Port of Jebel Ali (AEDXB)",
+                    cargo_name="100% combed cotton knitwear",
+                    cargo_type="Textiles & Apparel",
+                    hs_code="6109.10",
+                    gross_weight_kg=1850.0,
+                    container_type="ISPM-15 Certified Timber Crates (LCL)",
+                    service_mode_detail="LCL",
+                    required_service_date="2026-12-25",
+                ),
+                exporter_user_id=exporter_user_id,
+                exporter_role="exporter",
+            )
+            state = svc._load_state()
+
+        if not any(d.shipment_id == shp_id for d in state.documents):
+            uploaded = svc.upload_document_binary(
+                shp_id,
+                actor_user_id=exporter_user_id,
+                actor_role="exporter",
+                file_name=f"{shp_id.lower()}_invoice.pdf",
+                data=sample_pdf,
+                content_type="application/pdf",
+                document_type=EcosystemDocumentType.COMMERCIAL_INVOICE,
+                summary=f"Seeded {'mismatch' if has_mismatch else 'clean'} commercial invoice.",
+            )
+            with svc._lock:
+                st = svc._load_state()
+                rec = next((d for d in st.documents if d.document_id == uploaded.document_id), None)
+                if rec is not None:
+                    rec.extracted_fields = {
+                        "invoice_number": f"INV-{shp_id[-4:]}",
+                        "gross_weight": doc_weight,
+                        "hs_code": "6109.10",
+                    }
+                    rec.field_comparison = [
+                        {
+                            "field": "gross_weight",
+                            "extracted_value": doc_weight,
+                            "shipment_value": "1850 kg",
+                            "status": "mismatch" if has_mismatch else "match",
+                        },
+                        {
+                            "field": "hs_code",
+                            "extracted_value": "6109.10",
+                            "shipment_value": "6109.10",
+                            "status": "match",
+                        },
+                    ]
+                    if has_mismatch:
+                        rec.status = EcosystemDocumentStatus.REJECTED
+                    else:
+                        rec.status = EcosystemDocumentStatus.APPROVED
+                    svc._save_state(st)
+                    print(f"Seeded document {rec.document_id} on {shp_id} (mismatch={has_mismatch})")
+            state = svc._load_state()
 
 
 if __name__ == "__main__":
