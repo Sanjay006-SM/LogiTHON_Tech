@@ -28,9 +28,11 @@ from app.ecosystem.ecosystem_schemas import (
     EcosystemShipmentCreateRequest,
     ProviderAccount,
     ProviderCategory,
+    QuotationCreateRequest,
     RegisteredUserRecord,
     ServiceAssignmentRequest,
     ServiceCategory,
+    ServiceRequestCreateRequest,
     ShipmentTransportMode,
     VehicleDetailsSubmitRequest,
     VerificationStatusEnum,
@@ -357,6 +359,83 @@ def _seed_demo_documents(svc: EcosystemService, exporter_user_id: str, exporter_
                 actor_user_id=tr_prov.user_id,
                 actor_role="transporter",
             )
+
+        # Ensure all 3 seeded forwarders have quotations on SHP-DEMO-CLEAN for comparison
+        state = svc._load_state()
+        demo_quotes = [
+            (
+                "demo.forwarder@logiconnect.local",
+                95000.0,
+                14,
+                "[Demo Data] Standard LCL ocean freight with customs coordination via Chennai Port.",
+                "Maersk",
+            ),
+            (
+                "demo.forwarder2@logiconnect.local",
+                88500.0,
+                18,
+                "[Demo Data] Economy LCL consolidation via Chennai Port (lowest cost option).",
+                "MSC",
+            ),
+            (
+                "demo.forwarder3@logiconnect.local",
+                112000.0,
+                11,
+                "[Demo Data] Express ocean feeder with priority Dubai Jebel Ali clearance.",
+                "CMA CGM",
+            ),
+        ]
+        for ff_email, total_cost, transit_days, details, carrier in demo_quotes:
+            prov = next((p for p in state.providers if p.contact_email.lower() == ff_email), None)
+            if prov is None:
+                continue
+            if any(
+                q.shipment_id == "SHP-DEMO-CLEAN" and q.provider_user_id == prov.user_id
+                for q in state.quotations
+            ):
+                continue
+            req = next(
+                (
+                    r
+                    for r in state.service_requests
+                    if r.shipment_id == "SHP-DEMO-CLEAN" and r.provider_id == prov.provider_id
+                ),
+                None,
+            )
+            if req is None:
+                req = svc.create_service_request(
+                    ServiceRequestCreateRequest(
+                        shipment_id="SHP-DEMO-CLEAN",
+                        service_category=ServiceCategory.FREIGHT_QUOTATION,
+                        provider_id=prov.provider_id,
+                        required_service_date="2026-12-25",
+                        additional_instructions="[Demo Data] Provide door-to-port LCL quote for cotton knitwear.",
+                    ),
+                    actor_user_id=exporter_user_id,
+                    actor_role="exporter",
+                )
+            svc.submit_quotation(
+                QuotationCreateRequest(
+                    service_request_id=req.request_id,
+                    currency="INR",
+                    total_cost=total_cost,
+                    freight_charges=round(total_cost * 0.72, 2),
+                    handling_charges=round(total_cost * 0.16, 2),
+                    customs_charges=round(total_cost * 0.12, 2),
+                    carrier_or_shipping_line=carrier,
+                    origin="Chennai Port (INMAA)",
+                    destination="Port of Jebel Ali (AEDXB)",
+                    transit_time_days=transit_days,
+                    service_details=details,
+                    included_charges=["Ocean Freight", "Origin Handling", "Export Customs"],
+                    excluded_charges=["Destination Duties"],
+                    validity_until="2026-12-31",
+                ),
+                actor_user_id=prov.user_id,
+                actor_role="freight_forwarder",
+            )
+            state = svc._load_state()
+            print(f"Seeded demo quotation from {ff_email} on SHP-DEMO-CLEAN")
 
 
 if __name__ == "__main__":
