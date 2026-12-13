@@ -89,9 +89,14 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({
               <p className="mt-0.5 text-xs leading-relaxed text-[#57534E]">
                 {evt.description}
               </p>
-              <p className="mt-1.5 text-[11px] text-[#77736D]">
+              <p className="mt-1.5 text-xs text-[#57534E]">
                 <strong className="font-medium text-[#1A1A1A]">{evt.actorName}</strong>{' '}
                 · {actorRoleLabel} · {evt.actorCompany}
+                {evt.actorRole !== 'exporter' && evt.actorRole !== 'ai_planner' && (
+                  <span className="ml-2 inline-block rounded-sm border border-[#DDD8D0] bg-[#FAF8F5] px-1.5 py-0.5 text-xs font-medium text-[#57534E]">
+                    reported by partner
+                  </span>
+                )}
               </p>
             </li>
           );
