@@ -4,6 +4,8 @@ import { AppSidebar } from './AppSidebar';
 import { TopNavbar } from './TopNavbar';
 import { ChatbotWidget } from '../chatbot/ChatbotWidget';
 
+const ENABLE_CHATBOT = import.meta.env.VITE_ENABLE_CHATBOT === 'true';
+
 export const AppShell: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -21,7 +23,7 @@ export const AppShell: React.FC = () => {
           </div>
         </main>
       </div>
-      <ChatbotWidget />
+      {ENABLE_CHATBOT && <ChatbotWidget />}
     </div>
   );
 };
